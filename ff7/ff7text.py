@@ -201,6 +201,13 @@ fieldControlCodes = {
 fieldCommands = {v:bytes([k]) for k, v in fieldSpecialChars.items() if v}
 fieldCommands.update({v:bytes([0xfe, k]) for k, v in fieldControlCodes.items()})
 
+# Kernel commands that consist of a single control code ({NEW}, {WAIT}, {BLUE}, ...), so
+# encode() can write them back instead of rejecting a string copied out of a vanilla dump.
+kernelCommands = { v.strip("{}"): bytes([k]) for k, v in fieldControlCodes.items() if v }
+kernelCommands.update({ v.strip("{}"): bytes([k]) for k, v in fieldSpecialChars.items()
+                       if v.startswith("{") })
+
+
 # Characters which must be escaped when decoding
 escapeChars = "\\{}"
 
@@ -473,7 +480,12 @@ def encode(text, field, japanese):
             else:
 
                 # Kernel command
-                if keyword == 'COLOR':
+                if command in kernelCommands:
+
+                    # Kernel command which is a single control code
+                    data.extend(kernelCommands[command])
+
+                elif keyword == 'COLOR':
 
                     # Text box color
                     m = re.match(r"COLOR ([a-fA-F0-9]{2})", command)
@@ -525,6 +537,12 @@ def encode(text, field, japanese):
                 elif c == '✕':
                     data.append(0xf9)
                     continue
+                elif c == '⑬':
+
+                    # vanilla KERNEL.BIN decodes 0xe6 to this character
+                    data.append(0xe6)
+                    continue
+
 # TODO: Disabled for now since these shortcuts don't work in map names and
 # are not particularly useful to begin with...
 #                elif c == ',' and i < textSize and text[i] == ' ':
