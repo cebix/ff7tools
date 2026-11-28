@@ -53,13 +53,17 @@ def decompress(data):
                 # Resolve dictionary reference
                 # (strange encoding: lower 8 bits of offset in first byte,
                 # upper 4 bits of offset in upper 4 bits of second byte)
+                if i + 1 >= dataSize:
+                    break  # truncated stream: the trailing reference token is incomplete
                 offset = data[i] | ((data[i+1] & 0xf0) << 4)
                 length = (data[i+1] & 0x0f) + MIN_REF_LEN
                 i += 2
 
                 ref = j - ((j + 0xfee - offset) & 0xfff)
                 while length > 0:
-                    if ref < 0:  # references before start of output resolve to 0 bytes
+                    if ref < 0 or ref >= j:
+                        # references before the start of the output, or pointing at the
+                        # write head, resolve to zero bytes
                         output.append(0)
                     else:
                         output.append(output[ref])
