@@ -106,17 +106,13 @@ class Dictionary:
             substr = s[:length]
 
             # Remove obsolete mapping, if present
-            try:
-                prevOffset = self.d[length][substr]
+            prevOffset = self.d[length].get(substr)
+            if prevOffset is not None:
                 del self.r[length][prevOffset]
-            except KeyError:
-                pass
 
-            try:
-                prevSubstr = self.r[length][offset]
+            prevSubstr = self.r[length].get(offset)
+            if prevSubstr is not None:
                 del self.d[length][prevSubstr]
-            except KeyError:
-                pass
 
             # Add new mapping
             self.d[length][substr] = offset
@@ -127,7 +123,7 @@ class Dictionary:
 
     # Find any of the initial substrings of a string in the dictionary,
     # looking for long matches first. Returns an (offset, length) tuple if
-    # found. Raises KeyError if not found.
+    # found. Returns (None, None) if not found.
     def find(self, s):
         s = bytes(s)
 
@@ -138,14 +134,11 @@ class Dictionary:
         for length in range(maxLength, MIN_REF_LEN - 1, -1):
             substr = s[:length]
 
-            try:
-                offset = self.d[length][substr]
-                if offset != self.ptr:  # the FF7 LZSS decompressor can't handle this case
-                    return (offset, length)
-            except KeyError:
-                pass
+            offset = self.d[length].get(substr)
+            if offset is not None and offset != self.ptr:  # the FF7 LZSS decompressor can't handle this case
+                return (offset, length)
 
-        raise KeyError
+        return (None, None)
 
 
 # Compress an 8-bit string to LZSS format.
@@ -175,9 +168,10 @@ def compress(data):
                 break
 
             # Next substring in dictionary?
-            try:
-                substr = data[i:i + MAX_REF_LEN]
-                offset, length = dictionary.find(substr)
+            substr = data[i:i + MAX_REF_LEN]
+            offset, length = dictionary.find(substr)
+
+            if offset is not None:
 
                 # Yes, append dictionary reference
                 accum.append(offset & 0xff)
@@ -189,7 +183,7 @@ def compress(data):
 
                 i += length
 
-            except KeyError:
+            else:
 
                 # Append literal value
                 v = data[i]
