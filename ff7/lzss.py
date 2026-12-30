@@ -207,3 +207,38 @@ def compress(data):
         output.extend(accum)
 
     return output
+
+
+# Run unit tests for compress()
+def unit_test():
+    import os
+
+    test_cases = [
+        ("Small Random", os.urandom(100)),
+        ("Large Random (Worst Case)", os.urandom(100000)),
+        ("Highly Repetitive (Best Case)", b"ABCDE12345" * 2000),
+        ("Patterned Data", bytes([i % 256 for i in range(20000)])), # Sequential bytes
+    ]
+
+    print(f"{'Test Case':<30} | {'Status':<6} | {'Orig Len':<8} | {'Comp Len':<8} | {'Ratio'}")
+    print("-" * 70)
+
+    for name, data in test_cases:
+        len_orig, len_comp, ratio = len(data), 0, 0
+        try:
+            comp_data = compress(data)
+
+            len_comp = len(comp_data)
+            ratio = len_orig / len_comp
+
+            # Decompress to verify integrity
+            decomp_data = decompress(comp_data)
+
+            status = "PASS" if (data == decomp_data) else "FAIL"
+        except Exception as e:
+            status = f"ERR({type(e).__name__})"
+
+        print(f"{name:<30} | {status:<6} | {len_orig:<8} | {len_comp:<8} | {ratio:.2f}")
+
+if __name__ == "__main__":
+    unit_test()
