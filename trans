@@ -540,6 +540,17 @@ def translateScenes(transPath, discPath, version):
     kernelDataFile.close()
 
 
+# Some field maps carry an event string-offset table that runs past the end of the section.
+# They cannot be parsed, so they cannot be translated; report that instead of dying.
+def canTranslateFieldMap(discPath, subDir, fileName):
+    try:
+        with open(os.path.join(discPath, subDir, fileName), "rb") as mapFile:
+            ff7.field.MapData(mapFile).getEventSection()
+    except (AssertionError, EOFError, IndexError, KeyError, struct.error, ValueError):
+        return False
+    return True
+
+
 # Translate the strings in the field map files.
 def translateFields(transPath, discPath, version, incremental):
     print("Translating field maps...")
@@ -565,6 +576,10 @@ def translateFields(transPath, discPath, version, incremental):
 
         # Read the translated strings
         strings = retrieveFieldTrans(transPath, "field", transFileName)
+
+        if not canTranslateFieldMap(discPath, "FIELD", mapFileName):
+            print("  %s has an unparseable event section, skipping" % map)
+            continue
 
         # Open the field map file and parse it
         mapFile = openForUpdate(discPath, "FIELD", mapFileName)
